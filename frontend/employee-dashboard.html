@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon bg-indigo">📝</div>
+          <div><div class="stat-value" id="stat-total-tasks">-</div><div class="stat-label">Total Tasks</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-green">🏁</div>
+          <div><div class="stat-value" id="stat-completed-tasks">-</div><div class="stat-label">Completed</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-blue">🔄</div>
+          <div><div class="stat-value" id="stat-progress-tasks">-</div><div class="stat-label">In Progress</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-amber">🗓️</div>
+          <div><div class="stat-value" id="stat-pending-leaves">-</div><div class="stat-label">Pending Leaves</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recent Tasks</div>
+            <div class="card-subtitle">Your most recently assigned tasks</div>
+          </div>
+          <a href="my-tasks.html" class="btn btn-outline btn-sm">View All</a>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Title</th><th>Assigned</th><th>Status</th></tr></thead>
+            <tbody id="recent-tasks-body">
+              <tr><td colspan="3" style="text-align:center; padding:24px;"><span class="spinner dark"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('employee');
+  initLayout('employee', 'dashboard', 'Dashboard');
+
+  async function loadDashboard() {
+    try {
+      const [statsRes, tasksRes] = await Promise.all([
+        Api.get('/dashboard/employee-stats'),
+        Api.get('/tasks')
+      ]);
+
+      const stats = statsRes.data;
+      document.getElementById('stat-total-tasks').textContent = stats.totalTasks;
+      document.getElementById('stat-completed-tasks').textContent = stats.tasks.completed || 0;
+      document.getElementById('stat-progress-tasks').textContent = stats.tasks.in_progress || 0;
+      document.getElementById('stat-pending-leaves').textContent = stats.leaves.pending || 0;
+
+      const recent = tasksRes.data.slice(0, 5);
+      const tbody = document.getElementById('recent-tasks-body');
+      if (recent.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="empty-state">No tasks assigned yet</td></tr>`;
+      } else {
+        tbody.innerHTML = recent.map(t => `
+          <tr>
+            <td><strong>${escapeHtml(t.title)}</strong></td>
+            <td>${formatDate(t.assigned_date)}</td>
+            <td><span class="badge ${t.status}"><span class="badge-dot"></span>${statusLabel(t.status)}</span></td>
+          </tr>
+        `).join('');
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

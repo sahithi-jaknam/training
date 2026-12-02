@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assign Task | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Assign New Task</div>
+            <div class="card-subtitle">Assign a task to any employee</div>
+          </div>
+        </div>
+
+        <form id="assign-task-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="employeeId">Employee</label>
+              <select id="employeeId" class="form-control" required>
+                <option value="">Select employee...</option>
+              </select>
+              <div class="form-error" id="employeeId-error">Please select an employee</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="assignedDate">Assigned Date</label>
+              <input type="date" id="assignedDate" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="title">Task Title</label>
+            <input type="text" id="title" class="form-control" placeholder="e.g. Prepare Q3 report" required>
+            <div class="form-error" id="title-error">Title is required</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="description">Description</label>
+            <textarea id="description" class="form-control" placeholder="Task details..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">Assign Task</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">All Tasks</div>
+            <div class="card-subtitle">Every task assigned across the organization</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Title</th><th>Employee</th><th>Assigned</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="tasks-body">
+              <tr><td colspan="5" style="text-align:center; padding:24px;"><span class="spinner dark"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Edit Task Modal -->
+<div class="modal-overlay" id="edit-task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit Task</h3>
+      <button class="modal-close" onclick="closeModal('edit-task-modal')">✕</button>
+    </div>
+    <form id="edit-task-form">
+      <div class="modal-body">
+        <input type="hidden" id="edit-task-id">
+        <div class="form-group">
+          <label class="form-label">Employee</label>
+          <select id="edit-employeeId" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Title</label>
+          <input type="text" id="edit-title" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea id="edit-description" class="form-control"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('edit-task-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="edit-submit-btn">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('hr');
+  initLayout('hr', 'assign-task', 'Assign Task');
+
+  let employeesCache = [];
+
+  async function loadEmployeesDropdown() {
+    try {
+      const res = await Api.get('/employees');
+      employeesCache = res.data;
+      const options = employeesCache.map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${escapeHtml(e.employee_code)})</option>`).join('');
+      document.getElementById('employeeId').innerHTML = `<option value="">Select employee...</option>${options}`;
+      document.getElementById('edit-employeeId').innerHTML = options;
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function loadTasks() {
+    const tbody = document.getElementById('tasks-body');
+    try {
+      const res = await Api.get('/tasks');
+      if (res.data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📋</div>No tasks assigned yet</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = res.data.map(t => `
+        <tr>
+          <td>
+            <div><strong>${escapeHtml(t.title)}</strong></div>
+            <div class="task-desc-preview text-muted">${escapeHtml(t.description || '')}</div>
+          </td>
+          <td>${escapeHtml(t.employee_name)} <span class="text-muted">(${escapeHtml(t.employee_code)})</span></td>
+          <td>${formatDate(t.assigned_date)}</td>
+          <td><span class="badge ${t.status}"><span class="badge-dot"></span>${statusLabel(t.status)}</span></td>
+          <td class="cell-actions">
+            <button class="btn-icon" title="Edit" data-edit='${JSON.stringify(t).replace(/'/g, "&#39;")}'>✏️</button>
+            <button class="btn-icon danger" title="Delete" data-delete="${t.id}" data-title="${escapeHtml(t.title)}">🗑️</button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-delete]').forEach(btn => {
+        btn.addEventListener('click', () => handleDeleteTask(btn.dataset.delete, btn.dataset.title));
+      });
+      tbody.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.addEventListener('click', () => openEditTask(JSON.parse(btn.dataset.edit)));
+      });
+    } catch (err) {
+      showToast(err.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">Failed to load tasks</div></td></tr>`;
+    }
+  }
+
+  function openEditTask(task) {
+    document.getElementById('edit-task-id').value = task.id;
+    document.getElementById('edit-employeeId').value = task.employee_id;
+    document.getElementById('edit-title').value = task.title;
+    document.getElementById('edit-description').value = task.description || '';
+    openModal('edit-task-modal');
+  }
+
+  async function handleDeleteTask(id, title) {
+    const confirmed = await showConfirmModal({ title: 'Delete Task?', message: `Remove "${title}" permanently?`, confirmText: 'Delete' });
+    if (!confirmed) return;
+    try {
+      await Api.del(`/tasks/${id}`);
+      showToast('Task deleted', 'success');
+      loadTasks();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  document.getElementById('assign-task-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    document.getElementById('employeeId-error').classList.remove('show');
+    document.getElementById('title-error').classList.remove('show');
+
+    let valid = true;
+    if (!document.getElementById('employeeId').value) { document.getElementById('employeeId-error').classList.add('show'); valid = false; }
+    if (!document.getElementById('title').value.trim()) { document.getElementById('title-error').classList.add('show'); valid = false; }
+    if (!valid) return;
+
+    const btn = document.getElementById('submit-btn');
+    setButtonLoading(btn, true, 'Assigning...');
+    try {
+      await Api.post('/tasks', {
+        employeeId: Number(document.getElementById('employeeId').value),
+        title: document.getElementById('title').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        assignedDate: document.getElementById('assignedDate').value || undefined
+      });
+      showToast('Task assigned successfully', 'success');
+      e.target.reset();
+      loadTasks();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
+  document.getElementById('edit-task-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('edit-submit-btn');
+    setButtonLoading(btn, true, 'Saving...');
+    try {
+      const id = document.getElementById('edit-task-id').value;
+      await Api.put(`/tasks/${id}`, {
+        employeeId: Number(document.getElementById('edit-employeeId').value),
+        title: document.getElementById('edit-title').value.trim(),
+        description: document.getElementById('edit-description').value.trim()
+      });
+      showToast('Task updated successfully', 'success');
+      closeModal('edit-task-modal');
+      loadTasks();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
+  (async function init() {
+    await loadEmployeesDropdown();
+    await loadTasks();
+  })();
+</script>
+</body>
+</html>

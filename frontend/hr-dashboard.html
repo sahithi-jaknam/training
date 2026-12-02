@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR Dashboard | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon bg-indigo">👥</div>
+          <div><div class="stat-value" id="stat-total-employees">-</div><div class="stat-label">Total Employees</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-blue">📝</div>
+          <div><div class="stat-value" id="stat-tasks-progress">-</div><div class="stat-label">Tasks In Progress</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-green">✅</div>
+          <div><div class="stat-value" id="stat-tasks-completed">-</div><div class="stat-label">Tasks Completed</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-amber">🗓️</div>
+          <div><div class="stat-value" id="stat-leaves-pending">-</div><div class="stat-label">Pending Leave Requests</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Task Overview</div>
+            <div class="card-subtitle">Breakdown of tasks by status across all employees</div>
+          </div>
+        </div>
+        <div class="stats-grid" style="margin-bottom:0;">
+          <div class="stat-card"><div class="stat-icon bg-amber">⏳</div><div><div class="stat-value" id="mini-pending">-</div><div class="stat-label">Pending</div></div></div>
+          <div class="stat-card"><div class="stat-icon bg-blue">🔄</div><div><div class="stat-value" id="mini-progress">-</div><div class="stat-label">In Progress</div></div></div>
+          <div class="stat-card"><div class="stat-icon bg-green">🏁</div><div><div class="stat-value" id="mini-completed">-</div><div class="stat-label">Completed</div></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recent Leave Requests</div>
+            <div class="card-subtitle">Latest leave applications submitted by employees</div>
+          </div>
+          <a href="manage-leaves.html" class="btn btn-outline btn-sm">View All</a>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Employee</th><th>From</th><th>To</th><th>Reason</th><th>Status</th></tr>
+            </thead>
+            <tbody id="recent-leaves-body">
+              <tr><td colspan="5" style="text-align:center; padding:24px;"><span class="spinner dark"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('hr');
+  initLayout('hr', 'dashboard', 'HR Dashboard');
+
+  async function loadDashboard() {
+    try {
+      const [statsRes, leavesRes] = await Promise.all([
+        Api.get('/dashboard/stats'),
+        Api.get('/leaves')
+      ]);
+
+      const stats = statsRes.data;
+      document.getElementById('stat-total-employees').textContent = stats.totalEmployees;
+      document.getElementById('stat-tasks-progress').textContent = stats.tasks.in_progress || 0;
+      document.getElementById('stat-tasks-completed').textContent = stats.tasks.completed || 0;
+      document.getElementById('stat-leaves-pending').textContent = stats.leaves.pending || 0;
+
+      document.getElementById('mini-pending').textContent = stats.tasks.pending || 0;
+      document.getElementById('mini-progress').textContent = stats.tasks.in_progress || 0;
+      document.getElementById('mini-completed').textContent = stats.tasks.completed || 0;
+
+      const recentLeaves = leavesRes.data.slice(0, 5);
+      const tbody = document.getElementById('recent-leaves-body');
+      if (recentLeaves.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No leave requests yet</td></tr>`;
+      } else {
+        tbody.innerHTML = recentLeaves.map(l => `
+          <tr>
+            <td>${escapeHtml(l.employee_name)} <span class="text-muted">(${escapeHtml(l.employee_code)})</span></td>
+            <td>${formatDate(l.start_date)}</td>
+            <td>${formatDate(l.end_date)}</td>
+            <td class="task-desc-preview">${escapeHtml(l.reason)}</td>
+            <td><span class="badge ${l.status}"><span class="badge-dot"></span>${statusLabel(l.status)}</span></td>
+          </tr>
+        `).join('');
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

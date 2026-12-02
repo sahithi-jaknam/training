@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employees | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">All Employees</div>
+            <div class="card-subtitle">Manage employee profiles and accounts</div>
+          </div>
+          <a href="add-employee.html" class="btn btn-primary btn-sm">➕ Add Employee</a>
+        </div>
+
+        <div class="search-bar mb-2">
+          <span>🔍</span>
+          <input type="text" id="search-input" placeholder="Search by name, email, code or designation...">
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Code</th><th>Name</th><th>Email</th><th>Designation</th><th>Joined</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="employees-body">
+              <tr><td colspan="6" style="text-align:center; padding:24px;"><span class="spinner dark"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('hr');
+  initLayout('hr', 'employees', 'Employees');
+
+  const tbody = document.getElementById('employees-body');
+  let debounceTimer;
+
+  function renderRows(employees) {
+    if (employees.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🗂️</div>No employees found</div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = employees.map(emp => `
+      <tr>
+        <td><strong>${escapeHtml(emp.employee_code)}</strong></td>
+        <td>${escapeHtml(emp.name)}</td>
+        <td>${escapeHtml(emp.email)}</td>
+        <td>${escapeHtml(emp.designation)}</td>
+        <td>${formatDate(emp.created_at)}</td>
+        <td class="cell-actions">
+          <a class="btn-icon" title="Edit" href="edit-employee.html?id=${emp.id}">✏️</a>
+          <button class="btn-icon danger" title="Delete" data-delete="${emp.id}" data-name="${escapeHtml(emp.name)}">🗑️</button>
+        </td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.addEventListener('click', () => handleDelete(btn.dataset.delete, btn.dataset.name));
+    });
+  }
+
+  async function loadEmployees(search = '') {
+    try {
+      const query = search ? `?search=${encodeURIComponent(search)}` : '';
+      const res = await Api.get(`/employees${query}`);
+      renderRows(res.data);
+    } catch (err) {
+      showToast(err.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">Failed to load employees</div></td></tr>`;
+    }
+  }
+
+  async function handleDelete(id, name) {
+    const confirmed = await showConfirmModal({
+      title: 'Delete Employee?',
+      message: `This will permanently remove ${name}, along with their tasks and leave history.`,
+      confirmText: 'Delete'
+    });
+    if (!confirmed) return;
+
+    try {
+      await Api.del(`/employees/${id}`);
+      showToast('Employee deleted', 'success');
+      loadEmployees(document.getElementById('search-input').value.trim());
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  document.getElementById('search-input').addEventListener('input', (e) => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => loadEmployees(e.target.value.trim()), 300);
+  });
+
+  loadEmployees();
+</script>
+</body>
+</html>

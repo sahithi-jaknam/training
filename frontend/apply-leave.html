@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply Leave | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+      <div class="card" style="max-width:600px; margin: 0 auto;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Apply for Leave</div>
+            <div class="card-subtitle">Submit a new leave request for HR approval</div>
+          </div>
+        </div>
+
+        <form id="leave-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="startDate">Start Date</label>
+              <input type="date" id="startDate" class="form-control" required>
+              <div class="form-error" id="startDate-error">Start date is required</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="endDate">End Date</label>
+              <input type="date" id="endDate" class="form-control" required>
+              <div class="form-error" id="endDate-error">End date must be on or after start date</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reason">Reason</label>
+            <textarea id="reason" class="form-control" placeholder="Briefly describe the reason for leave..." required></textarea>
+            <div class="form-error" id="reason-error">Reason is required</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">Submit Leave Request</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('employee');
+  initLayout('employee', 'apply-leave', 'Apply Leave');
+
+  function validateForm() {
+    let valid = true;
+    ['startDate', 'endDate', 'reason'].forEach(f => document.getElementById(`${f}-error`).classList.remove('show'));
+
+    const start = document.getElementById('startDate').value;
+    const end = document.getElementById('endDate').value;
+
+    if (!start) { document.getElementById('startDate-error').classList.add('show'); valid = false; }
+    if (!end || (start && end < start)) { document.getElementById('endDate-error').classList.add('show'); valid = false; }
+    if (!document.getElementById('reason').value.trim()) { document.getElementById('reason-error').classList.add('show'); valid = false; }
+
+    return valid;
+  }
+
+  document.getElementById('leave-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const btn = document.getElementById('submit-btn');
+    setButtonLoading(btn, true, 'Submitting...');
+    try {
+      await Api.post('/leaves', {
+        startDate: document.getElementById('startDate').value,
+        endDate: document.getElementById('endDate').value,
+        reason: document.getElementById('reason').value.trim()
+      });
+      showToast('Leave request submitted', 'success');
+      e.target.reset();
+      setTimeout(() => window.location.href = 'leave-status.html', 900);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+</script>
+</body>
+</html>

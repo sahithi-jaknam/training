@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add Employee | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+      <div class="card" style="max-width:640px; margin: 0 auto;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Add New Employee</div>
+            <div class="card-subtitle">Create a login account and profile for a new employee</div>
+          </div>
+        </div>
+
+        <form id="add-employee-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="name">Full Name</label>
+              <input type="text" id="name" class="form-control" placeholder="Jane Smith" required>
+              <div class="form-error" id="name-error">Name is required</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email">Email Address</label>
+              <input type="email" id="email" class="form-control" placeholder="jane@company.com" required>
+              <div class="form-error" id="email-error">A valid email is required</div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="employeeCode">Employee Code</label>
+              <input type="text" id="employeeCode" class="form-control" placeholder="EMP002" required>
+              <div class="form-error" id="employeeCode-error">Employee code is required</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="designation">Designation</label>
+              <input type="text" id="designation" class="form-control" placeholder="Product Designer" required>
+              <div class="form-error" id="designation-error">Designation is required</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Temporary Password</label>
+            <div class="input-group">
+              <input type="password" id="password" class="form-control" placeholder="Minimum 6 characters" required>
+              <button type="button" class="toggle-password" id="toggle-password">Show</button>
+            </div>
+            <div class="form-error" id="password-error">Password must be at least 6 characters</div>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:20px;">
+            <button type="submit" class="btn btn-primary" id="submit-btn">Create Employee</button>
+            <a href="view-employees.html" class="btn btn-outline">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('hr');
+  initLayout('hr', 'add-employee', 'Add Employee');
+
+  const passwordInput = document.getElementById('password');
+  document.getElementById('toggle-password').addEventListener('click', (e) => {
+    const isPassword = passwordInput.type === 'password';
+    passwordInput.type = isPassword ? 'text' : 'password';
+    e.target.textContent = isPassword ? 'Hide' : 'Show';
+  });
+
+  const fields = ['name', 'email', 'employeeCode', 'designation', 'password'];
+
+  function validateForm() {
+    let valid = true;
+    fields.forEach(f => document.getElementById(`${f}-error`).classList.remove('show'));
+
+    if (!document.getElementById('name').value.trim()) { showErr('name'); valid = false; }
+    if (!/^\S+@\S+\.\S+$/.test(document.getElementById('email').value.trim())) { showErr('email'); valid = false; }
+    if (!document.getElementById('employeeCode').value.trim()) { showErr('employeeCode'); valid = false; }
+    if (!document.getElementById('designation').value.trim()) { showErr('designation'); valid = false; }
+    if (document.getElementById('password').value.length < 6) { showErr('password'); valid = false; }
+
+    return valid;
+  }
+  function showErr(id) { document.getElementById(`${id}-error`).classList.add('show'); }
+
+  document.getElementById('add-employee-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const btn = document.getElementById('submit-btn');
+    setButtonLoading(btn, true, 'Creating...');
+
+    try {
+      await Api.post('/employees', {
+        name: document.getElementById('name').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        employeeCode: document.getElementById('employeeCode').value.trim(),
+        designation: document.getElementById('designation').value.trim(),
+        password: document.getElementById('password').value
+      });
+      showToast('Employee created successfully', 'success');
+      setTimeout(() => window.location.href = 'view-employees.html', 900);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+</script>
+</body>
+</html>

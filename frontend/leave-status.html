@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leave Status | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">My Leave Requests</div>
+            <div class="card-subtitle">Track the status of leave requests you've submitted</div>
+          </div>
+          <a href="apply-leave.html" class="btn btn-primary btn-sm">➕ Apply for Leave</a>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>From</th><th>To</th><th>Reason</th><th>Applied On</th><th>Status</th></tr></thead>
+            <tbody id="leaves-body">
+              <tr><td colspan="5" style="text-align:center; padding:24px;"><span class="spinner dark"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('employee');
+  initLayout('employee', 'leave-status', 'Leave Status');
+
+  async function loadLeaves() {
+    const tbody = document.getElementById('leaves-body');
+    try {
+      const res = await Api.get('/leaves');
+      if (res.data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🗓️</div>You haven't applied for any leave yet</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = res.data.map(l => `
+        <tr>
+          <td>${formatDate(l.start_date)}</td>
+          <td>${formatDate(l.end_date)}</td>
+          <td class="task-desc-preview" title="${escapeHtml(l.reason)}">${escapeHtml(l.reason)}</td>
+          <td>${formatDate(l.created_at)}</td>
+          <td><span class="badge ${l.status}"><span class="badge-dot"></span>${statusLabel(l.status)}</span></td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      showToast(err.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">Failed to load leave requests</div></td></tr>`;
+    }
+  }
+
+  loadLeaves();
+</script>
+</body>
+</html>

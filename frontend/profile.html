@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile | Employee Task & Leave Management</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="navbar" id="navbar"></header>
+
+    <div class="page-body">
+      <div class="card" style="max-width:640px; margin: 0 auto;">
+
+        <div class="profile-header">
+          <div class="profile-avatar" id="profile-avatar">?</div>
+          <div>
+            <div class="profile-name" id="profile-name">-</div>
+            <div class="profile-meta" id="profile-meta">-</div>
+          </div>
+        </div>
+
+        <form id="profile-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="name">Full Name</label>
+              <input type="text" id="name" class="form-control" required>
+              <div class="form-error" id="name-error">Name is required</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email">Email Address</label>
+              <input type="email" id="email" class="form-control" required>
+              <div class="form-error" id="email-error">A valid email is required</div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Employee Code</label>
+              <input type="text" id="employeeCode" class="form-control" disabled>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Designation</label>
+              <input type="text" id="designation" class="form-control" disabled>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">New Password <span class="text-muted">(leave blank to keep current)</span></label>
+            <div class="input-group">
+              <input type="password" id="password" class="form-control" placeholder="Minimum 6 characters">
+              <button type="button" class="toggle-password" id="toggle-password">Show</button>
+            </div>
+            <div class="form-error" id="password-error">Password must be at least 6 characters</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">Save Changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/layout.js"></script>
+<script>
+  Auth.guard('employee');
+  initLayout('employee', 'profile', 'My Profile');
+
+  const passwordInput = document.getElementById('password');
+  document.getElementById('toggle-password').addEventListener('click', (e) => {
+    const isPassword = passwordInput.type === 'password';
+    passwordInput.type = isPassword ? 'text' : 'password';
+    e.target.textContent = isPassword ? 'Hide' : 'Show';
+  });
+
+  async function loadProfile() {
+    try {
+      const res = await Api.get('/employees/me/profile');
+      const emp = res.data;
+
+      document.getElementById('profile-avatar').textContent = getInitials(emp.name);
+      document.getElementById('profile-name').textContent = emp.name;
+      document.getElementById('profile-meta').textContent = `${emp.designation} · ${emp.employee_code}`;
+
+      document.getElementById('name').value = emp.name;
+      document.getElementById('email').value = emp.email;
+      document.getElementById('employeeCode').value = emp.employee_code;
+      document.getElementById('designation').value = emp.designation;
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function validateForm() {
+    let valid = true;
+    ['name', 'email', 'password'].forEach(f => document.getElementById(`${f}-error`).classList.remove('show'));
+
+    if (!document.getElementById('name').value.trim()) { document.getElementById('name-error').classList.add('show'); valid = false; }
+    if (!/^\S+@\S+\.\S+$/.test(document.getElementById('email').value.trim())) { document.getElementById('email-error').classList.add('show'); valid = false; }
+    const pw = document.getElementById('password').value;
+    if (pw && pw.length < 6) { document.getElementById('password-error').classList.add('show'); valid = false; }
+
+    return valid;
+  }
+
+  document.getElementById('profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const btn = document.getElementById('submit-btn');
+    setButtonLoading(btn, true, 'Saving...');
+    try {
+      const body = {
+        name: document.getElementById('name').value.trim(),
+        email: document.getElementById('email').value.trim()
+      };
+      const pw = document.getElementById('password').value;
+      if (pw) body.password = pw;
+
+      await Api.put('/employees/me/profile', body);
+
+      // Keep localStorage user info in sync (name shown in navbar chip)
+      const user = Auth.getUser();
+      user.name = body.name;
+      user.email = body.email;
+      localStorage.setItem('user', JSON.stringify(user));
+
+      showToast('Profile updated successfully', 'success');
+      document.getElementById('password').value = '';
+      Auth.renderUserChip();
+      loadProfile();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
+  loadProfile();
+</script>
+</body>
+</html>
